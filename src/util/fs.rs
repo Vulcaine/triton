@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use serde::{de::DeserializeOwned, Serialize};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, Clone, Copy)]
@@ -9,6 +9,13 @@ pub enum Change {
     Created,
     Modified,
     Unchanged,
+}
+
+/// The project folder as an absolute path that external tools accept. `canonicalize` would give a Windows
+/// verbatim path (`\\?\F:\...`), in which `/` is not a separator, so vcpkg and CMake break on the paths they
+/// append with `/`.
+pub fn project_dir(path: &str) -> Result<PathBuf> {
+    std::path::absolute(path).with_context(|| format!("cannot resolve project folder '{}'", path))
 }
 
 #[allow(dead_code)]

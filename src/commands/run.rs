@@ -164,7 +164,7 @@ pub fn handle_run(path: &str, component: Option<&str>, config: &str, args: &[Str
         }
     }
 
-    let project = PathBuf::from(path).canonicalize().unwrap_or_else(|_| PathBuf::from(path));
+    let project = crate::util::project_dir(path)?;
     let root: TritonRoot = read_json(project.join("triton.json"))?;
 
     let need_build = {

@@ -877,9 +877,7 @@ pub fn handle_build(path: &str, component: Option<&str>, config: &str, arch: Opt
 }
 
 pub fn handle_build_with_arch(path: &str, component: Option<&str>, arch: Option<&str>, config: &str, clean: bool, cleanf: bool) -> Result<()> {
-    let project = PathBuf::from(path)
-        .canonicalize()
-        .unwrap_or_else(|_| PathBuf::from(path));
+    let project = crate::util::project_dir(path)?;
     let components_dir = project.join("components");
 
     let cfg = normalize_config(config);
