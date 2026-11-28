@@ -138,6 +138,22 @@ pub struct TritonComponent {
     pub assets: Vec<String>,
 }
 
+/// `@target/<component>` in `assets` stages another component's built file (a helper
+/// executable, a plugin) beside this one, so that component is built with it.
+pub const TARGET_ASSET_PREFIX: &str = "@target/";
+
+impl TritonComponent {
+    /// The components this one needs built: the ones it links and the ones it stages.
+    pub fn component_deps(&self) -> Vec<String> {
+        let linked = self.link.iter().map(|ent| ent.normalize().0);
+        let staged = self
+            .assets
+            .iter()
+            .filter_map(|a| a.trim().strip_prefix(TARGET_ASSET_PREFIX).map(|t| t.trim().to_string()));
+        linked.chain(staged).collect()
+    }
+}
+
 /// Linker options — either a flat list (all platforms) or a map keyed by "linux"/"macos"/"windows".
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(untagged)]

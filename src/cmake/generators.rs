@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::models::{DepSpec, GitDep, TritonComponent, TritonRoot};
+use crate::models::{DepSpec, GitDep, TritonComponent, TritonRoot, TARGET_ASSET_PREFIX};
 use crate::util::{cmake_quote, expand_placeholders, infer_cmake_type, split_kv};
 
 use super::resolution::{build_effective_git_specs, build_effective_vcpkg_specs};
@@ -272,6 +272,10 @@ pub(super) fn gen_component_extra_sources_lines(root: &TritonRoot, comp: &Triton
             continue;
         }
         let (source_expr, display_path) = staged_source_expr(Some(root),raw, "${CMAKE_CURRENT_SOURCE_DIR}");
+        if has_glob(raw) {
+            lines.extend(glob_sources_lines(&source_expr, &display_path, is_recursive_glob(raw)));
+            continue;
+        }
         lines.push(format!("if(EXISTS \"{source_expr}\")", source_expr = source_expr));
         lines.push(format!(
             "  target_sources(${{_comp_name}} PRIVATE \"{source_expr}\")",
@@ -285,6 +289,35 @@ pub(super) fn gen_component_extra_sources_lines(root: &TritonRoot, comp: &Triton
         lines.push("endif()".into());
     }
     lines
+}
+
+fn has_glob(raw: &str) -> bool {
+    raw.contains('*') || raw.contains('?') || raw.contains('[')
+}
+
+fn is_recursive_glob(raw: &str) -> bool {
+    raw.contains("**")
+}
+
+fn path_id(display_path: &str) -> String {
+    display_path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
+}
+
+/// A source pattern adds every file it matches, re-globbed when files appear or go; matching
+/// nothing is a warning like a missing source path. CMake has no `**`: GLOB_RECURSE matches the
+/// file pattern in every directory below the given one, so `dir/**/*.cc` becomes `dir/*.cc`.
+fn glob_sources_lines(source_expr: &str, display_path: &str, recursive: bool) -> Vec<String> {
+    let id = path_id(display_path);
+    let glob_cmd = if recursive { "GLOB_RECURSE" } else { "GLOB" };
+    let source_expr = source_expr.replace("/**/", "/");
+    vec![
+        format!("file({glob_cmd} _triton_sources_{id} LIST_DIRECTORIES false CONFIGURE_DEPENDS \"{source_expr}\")"),
+        format!("if(_triton_sources_{id})"),
+        format!("  target_sources(${{_comp_name}} PRIVATE ${{_triton_sources_{id}}})"),
+        "else()".into(),
+        format!("  message(WARNING \"triton: source glob matched nothing for '${{_comp_name}}': {display_path}\")"),
+        "endif()".into(),
+    ]
 }
 
 pub(super) fn gen_component_vendor_libs_lines(root: &TritonRoot, comp: &TritonComponent) -> Vec<String> {
@@ -423,13 +456,7 @@ pub(super) fn gen_component_assets_lines(root: &TritonRoot, comp: &TritonCompone
         return vec![];
     }
 
-    let make_id = |s: &str| -> String {
-        s.chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect()
-    };
-    let has_glob = |s: &str| s.contains('*') || s.contains('?') || s.contains('[');
-    let is_recursive_glob = |s: &str| s.contains("**");
+    let make_id = path_id;
 
     let mut lines = vec![];
     lines.push("# --- triton: stage component assets next to target (incremental) ---".into());
@@ -440,6 +467,14 @@ pub(super) fn gen_component_assets_lines(root: &TritonRoot, comp: &TritonCompone
         if a.is_empty() {
             continue;
         }
+        if let Some(target) = a.strip_prefix(TARGET_ASSET_PREFIX) {
+            lines.extend(target_asset_lines(target.trim()));
+            continue;
+        }
+        let (a, renamed) = match a.split_once(ASSET_RENAME) {
+            Some((from, to)) => (from.trim(), Some(to.trim())),
+            None => (a, None),
+        };
         let (source_expr, display_path) = staged_source_expr_cfg(Some(root), a, "${CMAKE_CURRENT_SOURCE_DIR}", config);
         let id = make_id(&display_path);
 
@@ -471,7 +506,10 @@ pub(super) fn gen_component_assets_lines(root: &TritonRoot, comp: &TritonCompone
 
         lines.push(format!("if(EXISTS \"${{_triton_asset_src_{id}}}\")"));
         lines.push(format!("  if(IS_DIRECTORY \"${{_triton_asset_src_{id}}}\")"));
-        lines.push(format!("    get_filename_component(_triton_asset_name_{id} \"${{_triton_asset_src_{id}}}\" NAME)"));
+        match renamed {
+            Some(name) => lines.push(format!("    set(_triton_asset_name_{id} \"{name}\")")),
+            None => lines.push(format!("    get_filename_component(_triton_asset_name_{id} \"${{_triton_asset_src_{id}}}\" NAME)")),
+        }
         lines.push(format!("    set(_triton_asset_dst_{id} \"$<TARGET_FILE_DIR:${{_comp_name}}>/${{_triton_asset_name_{id}}}\")"));
         lines.push(format!("    set(_triton_asset_stamp_{id} \"${{CMAKE_CURRENT_BINARY_DIR}}/${{_comp_name}}_assets_{id}.stamp\")"));
         lines.push(format!("    file(GLOB_RECURSE _triton_asset_files_{id} CONFIGURE_DEPENDS \"${{_triton_asset_src_{id}}}/*\")"));
@@ -514,6 +552,20 @@ pub(super) fn gen_component_assets_lines(root: &TritonRoot, comp: &TritonCompone
 
     lines
 }
+/// `<path> => <name>` stages a directory under another name than its own.
+const ASSET_RENAME: &str = "=>";
+
+fn target_asset_lines(target: &str) -> Vec<String> {
+    vec![
+        format!("add_dependencies(${{_comp_name}} {target})"),
+        "add_custom_command(TARGET ${_comp_name} POST_BUILD".into(),
+        format!("  COMMAND \"${{CMAKE_COMMAND}}\" -E copy_if_different \"$<TARGET_FILE:{target}>\" \"$<TARGET_FILE_DIR:${{_comp_name}}>\""),
+        format!("  COMMENT \"Copy '{target}' next to ${{_comp_name}}\""),
+        "  VERBATIM".into(),
+        ")".into(),
+    ]
+}
+
 /// For exe components, collect vendor DLLs from all transitively-linked lib components
 /// and generate POST_BUILD copy commands so the DLLs end up next to the exe.
 pub(super) fn gen_transitive_vendor_dll_copies(_name: &str, root: &TritonRoot, comp: &TritonComponent) -> Vec<String> {
@@ -580,3 +632,57 @@ pub(super) fn gen_transitive_vendor_dll_copies(_name: &str, root: &TritonRoot, c
 
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn component(sources: &[&str], assets: &[&str]) -> TritonComponent {
+        TritonComponent {
+            kind: "lib".into(),
+            sources: sources.iter().map(|s| s.to_string()).collect(),
+            assets: assets.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_source_pattern_adds_every_file_it_matches() {
+        let lines = gen_component_extra_sources_lines(&TritonRoot::default(), &component(&["@root/third_party/cef/libcef_dll/**/*.cc"], &[]))
+            .join("\n");
+        assert!(lines.contains(
+            "file(GLOB_RECURSE _triton_sources_third_party_cef_libcef_dll______cc LIST_DIRECTORIES false CONFIGURE_DEPENDS \"${CMAKE_SOURCE_DIR}/../third_party/cef/libcef_dll/*.cc\")"
+        ), "{lines}");
+        assert!(lines.contains("target_sources(${_comp_name} PRIVATE ${_triton_sources_third_party_cef_libcef_dll______cc})"), "{lines}");
+        assert!(!lines.contains("if(EXISTS"), "{lines}");
+    }
+
+    #[test]
+    fn a_plain_source_path_is_still_added_when_it_exists() {
+        let lines = gen_component_extra_sources_lines(&TritonRoot::default(), &component(&["extra/one.cpp"], &[])).join("\n");
+        assert!(lines.contains("if(EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/extra/one.cpp\")"), "{lines}");
+        assert!(!lines.contains("GLOB"), "{lines}");
+    }
+
+    #[test]
+    fn a_target_asset_builds_that_component_first_and_copies_its_file_beside() {
+        let lines = gen_component_assets_lines(&TritonRoot::default(), &component(&[], &["@target/helper"]), None).join("\n");
+        assert!(lines.contains("add_dependencies(${_comp_name} helper)"), "{lines}");
+        assert!(lines.contains("copy_if_different \"$<TARGET_FILE:helper>\" \"$<TARGET_FILE_DIR:${_comp_name}>\""), "{lines}");
+        assert!(!lines.contains("_triton_asset_src_"), "{lines}");
+    }
+
+    #[test]
+    fn a_renamed_directory_asset_is_staged_under_its_new_name() {
+        let lines = gen_component_assets_lines(&TritonRoot::default(), &component(&[], &["@root/editor-web/dist => webui"]), None).join("\n");
+        assert!(lines.contains("set(_triton_asset_src_editor_web_dist \"${CMAKE_SOURCE_DIR}/../editor-web/dist\")"), "{lines}");
+        assert!(lines.contains("set(_triton_asset_name_editor_web_dist \"webui\")"), "{lines}");
+        assert!(!lines.contains("get_filename_component(_triton_asset_name_"), "{lines}");
+    }
+
+    #[test]
+    fn a_directory_asset_keeps_its_own_name_by_default() {
+        let lines = gen_component_assets_lines(&TritonRoot::default(), &component(&[], &["data"]), None).join("\n");
+        assert!(lines.contains("get_filename_component(_triton_asset_name_data \"${_triton_asset_src_data}\" NAME)"), "{lines}");
+    }
+}

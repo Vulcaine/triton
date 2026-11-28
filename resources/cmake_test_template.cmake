@@ -9,6 +9,7 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
 
 # Create the test executable
 add_executable(tests ${TEST_SOURCES})
+set(_comp_name tests)
 
 # GoogleTest
 find_package(GTest CONFIG REQUIRED)
