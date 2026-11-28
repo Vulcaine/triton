@@ -87,6 +87,7 @@ fn default_component() -> TritonComponent {
         link_options: LinkOptions::None,
         vendor_libs: VendorLibs::None,
         assets: vec![],
+        ..Default::default()
     }
 }
 
@@ -146,13 +147,9 @@ fn full_init_add_generate_workflow() -> Result<()> {
             "root CMakeLists should contain add_subdirectory(myapp)"
         );
 
-        // --- verify component CMakeLists.txt has triton:deps markers with vcpkg finder ---
+        // --- verify the generated component CMakeLists.txt finds its vcpkg deps ---
         let comp_cm =
             fs::read_to_string(proj.join("components/myapp/CMakeLists.txt"))?;
-        assert!(
-            comp_cm.contains("# ## triton:deps begin"),
-            "component CMake should have deps begin marker"
-        );
         assert!(
             comp_cm.contains("triton_find_vcpkg_and_link_strict")
                 || comp_cm.contains("find_package"),
@@ -236,6 +233,7 @@ fn add_remove_roundtrip() -> Result<()> {
             deps: vec![],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("App".into(), TritonComponent {
             kind: "exe".into(),
@@ -313,6 +311,7 @@ fn generate_with_detailed_dep_filters() -> Result<()> {
             deps: vec![dep],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("Main".into(), default_component());
         seed_triton_json(root, &tr);
@@ -364,6 +363,7 @@ fn generate_with_dep_features() -> Result<()> {
             deps: vec![dep],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("Main".into(), default_component());
         seed_triton_json(root, &tr);
@@ -410,6 +410,7 @@ fn component_with_defines_resources_assets() -> Result<()> {
             link_options: LinkOptions::None,
             vendor_libs: VendorLibs::None,
             assets: vec!["data".into()],
+            ..Default::default()
         };
 
         let mut tr = TritonRoot {
@@ -419,6 +420,7 @@ fn component_with_defines_resources_assets() -> Result<()> {
             deps: vec![],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("Widget".into(), comp.clone());
         seed_triton_json(root, &tr);
@@ -432,7 +434,7 @@ fn component_with_defines_resources_assets() -> Result<()> {
         fs::create_dir_all(root.join("components/Widget/data"))?;
 
         let cmake_ver = effective_cmake_version();
-        rewrite_component_cmake("Widget", &tr, &comp, cmake_ver)?;
+        rewrite_component_cmake("Widget", &tr, &comp, cmake_ver, None)?;
 
         let cm = fs::read_to_string(root.join("components/Widget/CMakeLists.txt"))?;
 
@@ -482,6 +484,7 @@ fn component_with_vendor_libs_per_platform() -> Result<()> {
             link_options: LinkOptions::None,
             vendor_libs: VendorLibs::PerPlatform(platform_map),
             assets: vec![],
+            ..Default::default()
         };
 
         let mut tr = TritonRoot {
@@ -491,6 +494,7 @@ fn component_with_vendor_libs_per_platform() -> Result<()> {
             deps: vec![],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("Native".into(), comp.clone());
         seed_triton_json(root, &tr);
@@ -499,7 +503,7 @@ fn component_with_vendor_libs_per_platform() -> Result<()> {
         write_component_cmake(root, "Native");
 
         let cmake_ver = effective_cmake_version();
-        rewrite_component_cmake("Native", &tr, &comp, cmake_ver)?;
+        rewrite_component_cmake("Native", &tr, &comp, cmake_ver, None)?;
 
         let cm = fs::read_to_string(root.join("components/Native/CMakeLists.txt"))?;
 
@@ -545,6 +549,7 @@ fn component_with_link_options() -> Result<()> {
             link_options: LinkOptions::All(vec!["-Wl,--export-dynamic".into()]),
             vendor_libs: VendorLibs::None,
             assets: vec![],
+            ..Default::default()
         };
 
         let mut tr = TritonRoot {
@@ -554,6 +559,7 @@ fn component_with_link_options() -> Result<()> {
             deps: vec![],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
         tr.components.insert("Runner".into(), comp.clone());
         seed_triton_json(root, &tr);
@@ -562,7 +568,7 @@ fn component_with_link_options() -> Result<()> {
         write_component_cmake(root, "Runner");
 
         let cmake_ver = effective_cmake_version();
-        rewrite_component_cmake("Runner", &tr, &comp, cmake_ver)?;
+        rewrite_component_cmake("Runner", &tr, &comp, cmake_ver, None)?;
 
         let cm = fs::read_to_string(root.join("components/Runner/CMakeLists.txt"))?;
 
@@ -596,6 +602,7 @@ fn component_exports_makes_dep_public() -> Result<()> {
             deps: vec![DepSpec::Simple("glm".into())],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
 
         // Engine links glm and exports it publicly
@@ -610,6 +617,7 @@ fn component_exports_makes_dep_public() -> Result<()> {
                 link_options: LinkOptions::None,
                 vendor_libs: VendorLibs::None,
                 assets: vec![],
+                ..Default::default()
             },
         );
 
@@ -625,6 +633,7 @@ fn component_exports_makes_dep_public() -> Result<()> {
                 link_options: LinkOptions::None,
                 vendor_libs: VendorLibs::None,
                 assets: vec![],
+                ..Default::default()
             },
         );
 
@@ -672,6 +681,7 @@ fn link_entry_named_with_targets() -> Result<()> {
             deps: vec![DepSpec::Simple("rmlui".into())],
             components: BTreeMap::new(),
             scripts: HashMap::new(),
+            ..Default::default()
         };
 
         // Component with a Named link entry specifying package and targets
@@ -683,6 +693,7 @@ fn link_entry_named_with_targets() -> Result<()> {
                     name: "rmlui".into(),
                     package: Some("RmlUi".into()),
                     targets: Some(vec!["RmlUi::RmlUi".into()]),
+                    visibility: None,
                 }],
                 defines: vec![],
                 exports: vec![],
@@ -690,6 +701,7 @@ fn link_entry_named_with_targets() -> Result<()> {
                 link_options: LinkOptions::None,
                 vendor_libs: VendorLibs::None,
                 assets: vec![],
+                ..Default::default()
             },
         );
 
@@ -933,6 +945,7 @@ fn add_auto_detects_package_and_targets_from_vcpkg_installed() -> Result<()> {
                 m
             },
             scripts: HashMap::new(),
+            ..Default::default()
         });
         seed_vcpkg_json(root, "demo");
         stub_vcpkg(&root.join("bin"));
@@ -999,6 +1012,7 @@ fn add_without_vcpkg_installed_still_works() -> Result<()> {
             deps: vec![],
             components: Default::default(),
             scripts: HashMap::new(),
+            ..Default::default()
         });
         seed_vcpkg_json(root, "demo");
         stub_vcpkg(&root.join("bin"));
@@ -1031,6 +1045,7 @@ fn add_serializes_dep_detailed_without_empty_fields() -> Result<()> {
             deps: vec![],
             components: Default::default(),
             scripts: HashMap::new(),
+            ..Default::default()
         });
         seed_vcpkg_json(root, "demo");
         stub_vcpkg(&root.join("bin"));

@@ -32,6 +32,7 @@ fn make_root(components: Vec<(&str, TritonComponent)>) -> TritonRoot {
         deps: vec![DepSpec::Simple("glm".into()), DepSpec::Simple("sdl2".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     for (name, comp) in components {
         root.components.insert(name.into(), comp);

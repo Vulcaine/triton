@@ -21,6 +21,7 @@ fn sample_root() -> TritonRoot {
                     name: "sdl2".into(),
                     package: Some("SDL2".into()),
                     targets: Some(vec!["SDL2::SDL2".into()]),
+                    visibility: None,
                 },
             ],
             defines: vec!["GLM_ENABLE_EXPERIMENTAL".into()],
@@ -29,6 +30,7 @@ fn sample_root() -> TritonRoot {
             link_options: LinkOptions::All(vec!["-Wl,--export-dynamic".into()]),
             vendor_libs: VendorLibs::None,
             assets: vec!["shaders".into()],
+            ..Default::default()
         },
     );
 
@@ -65,6 +67,7 @@ fn sample_root() -> TritonRoot {
             m.insert("build".into(), "cargo build".into());
             m
         },
+        ..Default::default()
     }
 }
 
@@ -103,7 +106,7 @@ fn link_entry_named_deserialize() {
     let json = r#"{"name":"rmlui","package":"RmlUi","targets":["RmlUi::RmlUi"]}"#;
     let entry: LinkEntry = serde_json::from_str(json).unwrap();
     match &entry {
-        LinkEntry::Named { name, package, targets } => {
+        LinkEntry::Named { name, package, targets, .. } => {
             assert_eq!(name, "rmlui");
             assert_eq!(package.as_deref(), Some("RmlUi"));
             assert_eq!(targets.as_ref().unwrap(), &["RmlUi::RmlUi"]);
@@ -117,7 +120,7 @@ fn link_entry_named_minimal_deserialize() {
     let json = r#"{"name":"lua"}"#;
     let entry: LinkEntry = serde_json::from_str(json).unwrap();
     match &entry {
-        LinkEntry::Named { name, package, targets } => {
+        LinkEntry::Named { name, package, targets, .. } => {
             assert_eq!(name, "lua");
             assert!(package.is_none());
             assert!(targets.is_none());
@@ -261,6 +264,7 @@ fn triton_component_full_round_trip() {
         LinkHint {
             package: Some("Filament".into()),
             targets: Some(vec!["filament".into(), "utils".into()]),
+            visibility: None,
         },
     );
 
@@ -272,6 +276,7 @@ fn triton_component_full_round_trip() {
                 name: "sdl2".into(),
                 package: Some("SDL2".into()),
                 targets: Some(vec!["SDL2::SDL2".into()]),
+                visibility: None,
             },
             LinkEntry::Map(map),
         ],
@@ -286,6 +291,7 @@ fn triton_component_full_round_trip() {
         }),
         vendor_libs: VendorLibs::All(vec!["vendor/lib.a".into()]),
         assets: vec!["shaders".into(), "textures".into()],
+        ..Default::default()
     };
 
     let json = serde_json::to_string(&comp).unwrap();
@@ -422,6 +428,7 @@ fn normalize_named_variant() {
         name: "sdl2".into(),
         package: Some("SDL2".into()),
         targets: Some(vec!["SDL2::SDL2".into()]),
+        visibility: None,
     };
     let (name, pkg) = entry.normalize();
     assert_eq!(name, "sdl2");
@@ -434,6 +441,7 @@ fn normalize_named_no_package() {
         name: "lua".into(),
         package: None,
         targets: None,
+        visibility: None,
     };
     let (name, pkg) = entry.normalize();
     assert_eq!(name, "lua");
@@ -448,6 +456,7 @@ fn normalize_map_variant() {
         LinkHint {
             package: Some("Filament".into()),
             targets: None,
+            visibility: None,
         },
     );
     let entry = LinkEntry::Map(map);
@@ -479,6 +488,7 @@ fn all_targets_named_with_targets() {
         name: "sdl2".into(),
         package: None,
         targets: Some(vec!["SDL2::SDL2".into(), "SDL2::SDL2main".into()]),
+        visibility: None,
     };
     assert_eq!(entry.all_targets(), vec!["SDL2::SDL2", "SDL2::SDL2main"]);
 }
@@ -489,6 +499,7 @@ fn all_targets_named_no_targets() {
         name: "lua".into(),
         package: None,
         targets: None,
+        visibility: None,
     };
     assert!(entry.all_targets().is_empty());
 }
@@ -501,6 +512,7 @@ fn all_targets_map_variant() {
         LinkHint {
             package: None,
             targets: Some(vec!["filament".into(), "utils".into(), "math".into()]),
+            visibility: None,
         },
     );
     let entry = LinkEntry::Map(map);
@@ -686,6 +698,7 @@ fn has_link_to_name_finds_named_variant() {
             name: "sdl2".into(),
             package: Some("SDL2".into()),
             targets: None,
+            visibility: None,
         }],
         ..Default::default()
     };

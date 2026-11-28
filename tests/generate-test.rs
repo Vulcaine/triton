@@ -361,16 +361,8 @@ fn generate_after_init_produces_all_cmake_files() {
         "Root CMakeLists.txt should include Engine subdirectory"
     );
 
-    // Verify component CMakeLists.txt has triton:deps markers and dep content
+    // The component CMakeLists.txt is generated whole, so it carries the dep directly
     let engine_cm = fs::read_to_string(proj.join("components/Engine/CMakeLists.txt")).unwrap();
-    assert!(
-        engine_cm.contains("# ## triton:deps begin"),
-        "Engine CMakeLists.txt should have deps begin marker"
-    );
-    assert!(
-        engine_cm.contains("# ## triton:deps end"),
-        "Engine CMakeLists.txt should have deps end marker"
-    );
     assert!(
         engine_cm.contains("glm"),
         "Engine CMakeLists.txt should reference glm"
@@ -508,7 +500,7 @@ fn rewrite_component_cmake_with_defines() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -545,7 +537,7 @@ fn rewrite_component_cmake_with_resources() {
     };
 
     scaffold_component(root_path, "Game");
-    rewrite_component_cmake("Game", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("Game", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/Game/CMakeLists.txt")).unwrap();
     assert!(
@@ -591,7 +583,7 @@ fn rewrite_component_cmake_with_link_options_all() {
     };
 
     scaffold_component(root_path, "Server");
-    rewrite_component_cmake("Server", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("Server", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/Server/CMakeLists.txt")).unwrap();
     assert!(
@@ -636,7 +628,7 @@ fn rewrite_component_cmake_with_link_options_per_platform() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("if(WIN32)"), "Should contain if(WIN32) block");
@@ -685,7 +677,7 @@ fn rewrite_component_cmake_with_vendor_libs_all() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -738,7 +730,7 @@ fn rewrite_component_cmake_with_vendor_libs_per_platform() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("if(WIN32)"), "Should contain if(WIN32) for Windows vendor libs");
@@ -782,7 +774,7 @@ fn rewrite_component_cmake_with_assets() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -837,7 +829,7 @@ fn rewrite_component_cmake_with_asset_glob() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("file(GLOB _triton_asset_matches_"), "Should emit file(GLOB ...) for wildcard assets");
@@ -877,7 +869,7 @@ fn rewrite_component_cmake_with_exports_marks_public() {
     };
 
     scaffold_component(root_path, "Engine");
-    rewrite_component_cmake("Engine", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("Engine", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/Engine/CMakeLists.txt")).unwrap();
     // Exported deps should be PUBLIC
@@ -913,7 +905,7 @@ fn rewrite_component_cmake_skips_missing_dir() {
     };
 
     // This should succeed (skip silently) without the directory
-    let result = rewrite_component_cmake("NonExistent", &root, &comp, (3, 30, 1));
+    let result = rewrite_component_cmake("NonExistent", &root, &comp, (3, 30, 1), None);
     assert!(result.is_ok(), "Should silently skip missing component dir");
     assert!(
         !root_path
@@ -948,7 +940,7 @@ fn rewrite_component_cmake_updates_cmake_minimum_required() {
     scaffold_component(root_path, "App");
 
     // Write with old version
-    rewrite_component_cmake("App", &root, &comp, (3, 28, 0)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 28, 0), None).unwrap();
     let cm1 = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
         cm1.contains("cmake_minimum_required(VERSION 3.28.0)"),
@@ -956,7 +948,7 @@ fn rewrite_component_cmake_updates_cmake_minimum_required() {
     );
 
     // Rewrite with new version
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
     let cm2 = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
         cm2.contains("cmake_minimum_required(VERSION 3.30.1)"),
@@ -1166,7 +1158,7 @@ fn rewrite_component_cmake_with_empty_defines_no_output() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -1201,7 +1193,7 @@ fn rewrite_component_cmake_with_empty_assets_no_output() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -1246,7 +1238,7 @@ fn rewrite_component_cmake_with_git_dep_generates_subdirectory() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -1428,7 +1420,7 @@ fn rewrite_component_cmake_expands_manifest_and_config_placeholders_in_paths() {
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("${CMAKE_BUILD_TYPE}"), "Should expand CONFIG to CMAKE_BUILD_TYPE in generated CMake");

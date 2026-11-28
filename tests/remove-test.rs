@@ -53,6 +53,7 @@ fn remove_unlinks_only_from_target_component_when_component_opt_is_used() {
         deps: vec![DepSpec::Simple("glm".into()), DepSpec::Simple("sdl2".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     meta.components.insert(
         "A".into(),
@@ -113,6 +114,7 @@ fn remove_vcpkg_dep_globally_updates_manifest_and_unlinks_everywhere() {
         deps: vec![DepSpec::Simple("glm".into()), DepSpec::Simple("sdl2".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     meta.components.insert(
         "Core".into(),
@@ -180,6 +182,7 @@ fn remove_git_dep_globally_unlinks_everywhere_and_prunes_third_party_if_unused()
         deps: vec![git, DepSpec::Simple("sdl2".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     meta.components.insert(
         "Engine".into(),
@@ -239,6 +242,7 @@ fn remove_from_missing_component_returns_error() {
         deps: vec![DepSpec::Simple("glm".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     seed_project(root, &meta);
 
@@ -264,6 +268,7 @@ fn remove_twice_is_idempotent() {
         deps: vec![DepSpec::Simple("glm".into()), DepSpec::Simple("sdl2".into())],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     meta.components.insert(
         "App".into(),
@@ -312,6 +317,7 @@ fn remove_preserves_features_in_vcpkg_json() {
         ],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     meta.components.insert("App".into(), TritonComponent {
         kind: "exe".into(),

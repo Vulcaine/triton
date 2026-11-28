@@ -58,6 +58,12 @@ pub fn handle_init(
         write_json_pretty_changed(project_dir.join("triton.json"), &root)?,
     ));
 
+    // The scaffolded CMakeLists are templates until their placeholders are filled from triton.json.
+    let cmake_ver = crate::cmake::effective_cmake_version();
+    for (name, comp) in &root.components {
+        crate::cmake::rewrite_component_cmake_in(&project_dir.join("components"), name, &root, comp, cmake_ver, None)?;
+    }
+
     setup_vcpkg_json(&project_dir, &app_name, &mut _changes)?;
     clone_vcpkg_if_missing(&project_dir, &mut _changes)?;
 

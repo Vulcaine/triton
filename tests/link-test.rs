@@ -21,6 +21,7 @@ fn init_project(tmp: &Path, deps: &[DepSpec]) {
         deps: deps.to_vec(),
         scripts: HashMap::default(),
         components: Default::default(),
+        ..Default::default()
     };
     write_json_pretty_changed(tmp.join("triton.json"), &root).unwrap();
 }
@@ -85,6 +86,7 @@ fn link_component_to_component_is_rhs_directional() {
                 link_options: Default::default(),
                 vendor_libs: Default::default(),
                 assets: vec![],
+                ..Default::default()
             },
         );
         write_json_pretty_changed("triton.json", &proj).unwrap();
@@ -123,8 +125,9 @@ fn link_component_to_component_is_rhs_directional() {
     // CMake link + include wiring present
     let game_cm = read_to_string(root.join("components/Game/CMakeLists.txt"));
     assert!(
-        game_cm.contains("target_link_libraries(${_comp_name} PRIVATE Engine)"),
-        "Game CMake should link to Engine"
+        game_cm.contains("target_link_libraries(${_comp_name} PUBLIC Engine)"),
+        "Game CMake should link to Engine:
+{game_cm}"
     );
     assert!(
         game_cm.contains(r#"${CMAKE_SOURCE_DIR}/Engine/include"#),
@@ -198,6 +201,7 @@ fn link_preserves_existing_defines() {
                 link_options: Default::default(),
                 vendor_libs: Default::default(),
                 assets: vec![],
+                ..Default::default()
             },
         );
         write_json_pretty_changed("triton.json", &proj).unwrap();
@@ -256,6 +260,7 @@ fn link_preserves_exports() {
                 link_options: Default::default(),
                 vendor_libs: Default::default(),
                 assets: vec![],
+                ..Default::default()
             },
         );
         write_json_pretty_changed("triton.json", &proj).unwrap();
@@ -311,6 +316,7 @@ fn link_dep_with_named_entry_package_hint() {
                     name: "glm".into(),
                     package: Some("glm".into()),
                     targets: None,
+                    visibility: None,
                 }],
                 defines: vec![],
                 exports: vec![],
@@ -318,6 +324,7 @@ fn link_dep_with_named_entry_package_hint() {
                 link_options: Default::default(),
                 vendor_libs: Default::default(),
                 assets: vec![],
+                ..Default::default()
             },
         );
         write_json_pretty_changed("triton.json", &proj).unwrap();
@@ -390,7 +397,7 @@ fn link_multiple_deps_sequentially() {
 
 #[test]
 #[serial]
-fn link_creates_component_cmake_with_deps_markers() {
+fn link_writes_the_dep_into_the_component_cmake() {
     let td = tempdir().unwrap();
     let root = td.path();
     write_minimal_resources(root);
@@ -401,11 +408,8 @@ fn link_creates_component_cmake_with_deps_markers() {
 
     let cm = read_to_string(root.join("components/Render/CMakeLists.txt"));
     assert!(
-        cm.contains("triton:deps begin"),
-        "CMakeLists.txt should contain 'triton:deps begin' marker"
-    );
-    assert!(
-        cm.contains("triton:deps end"),
-        "CMakeLists.txt should contain 'triton:deps end' marker"
+        cm.contains("triton_find_vcpkg_and_link_strict(${_comp_name} \"glm\")"),
+        "Render CMake should find and link glm:
+{cm}"
     );
 }

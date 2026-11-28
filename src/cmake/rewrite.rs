@@ -247,7 +247,19 @@ pub fn rewrite_component_cmake(
     cmake_ver: (u32, u32, u32),
     config: Option<&str>,
 ) -> Result<()> {
-    let comp_dir = Path::new("components").join(name);
+    rewrite_component_cmake_in(Path::new("components"), name, root, comp, cmake_ver, config)
+}
+
+/// `rewrite_component_cmake` for a project that is not the current directory.
+pub fn rewrite_component_cmake_in(
+    components_dir: &Path,
+    name: &str,
+    root: &TritonRoot,
+    comp: &TritonComponent,
+    cmake_ver: (u32, u32, u32),
+    config: Option<&str>,
+) -> Result<()> {
+    let comp_dir = components_dir.join(name);
     if !comp_dir.is_dir() {
         return Ok(());
     }

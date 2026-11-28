@@ -52,6 +52,7 @@ fn default_component(kind: &str) -> TritonComponent {
         link_options: LinkOptions::None,
         vendor_libs: VendorLibs::None,
         assets: vec![],
+        ..Default::default()
     }
 }
 
@@ -64,6 +65,7 @@ fn init_project(root: &Path, deps: &[DepSpec], components: BTreeMap<String, Trit
         deps: deps.to_vec(),
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
     write_json_pretty_changed(root.join("triton.json"), &tr).unwrap();
 }
@@ -105,11 +107,12 @@ fn invalid_kind_generates_cmake_without_error() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "Bad");
     // This should ideally error but doesn't — no kind validation.
-    let result = rewrite_component_cmake("Bad", &root, &comp, (3, 30, 1));
+    let result = rewrite_component_cmake("Bad", &root, &comp, (3, 30, 1), None);
     assert!(result.is_ok(), "Invalid kind silently accepted — GAP: no validation");
 }
 
@@ -222,6 +225,7 @@ fn remove_detailed_dep_globally() {
         })],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     fs::create_dir_all(root.join("components")).unwrap();
@@ -336,10 +340,11 @@ fn generate_with_unknown_link_produces_no_cmake_for_it() {
         deps: vec![], // ghost_dep is NOT in deps
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    let result = rewrite_component_cmake("App", &root, root.components.get("App").unwrap(), (3, 30, 1));
+    let result = rewrite_component_cmake("App", &root, root.components.get("App").unwrap(), (3, 30, 1), None);
     // No error — silently skips the unknown link
     assert!(result.is_ok(), "GAP: generate silently ignores unknown link targets");
 
@@ -396,10 +401,11 @@ fn generate_vendor_libs_all_platforms() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -440,10 +446,11 @@ fn generate_vendor_libs_per_platform() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("if(UNIX AND NOT APPLE)"), "should have Linux guard");
@@ -482,10 +489,11 @@ fn generate_link_options_all_platforms() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -526,10 +534,11 @@ fn generate_link_options_per_platform() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(cm.contains("if(UNIX AND NOT APPLE)"), "should have Linux guard");
@@ -566,10 +575,11 @@ fn generate_assets_produces_incremental_staging() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -668,11 +678,12 @@ fn exports_field_generates_public_link() {
         deps: vec![DepSpec::Simple("glm".into())],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "Core");
     let comp = root.components.get("Core").unwrap();
-    rewrite_component_cmake("Core", &root, comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("Core", &root, comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/Core/CMakeLists.txt")).unwrap();
     // The glm dep should be generated (it's in deps + link)
@@ -776,6 +787,7 @@ fn generate_git_dep_with_cmake_overrides() {
             name: "imgui".into(),
             package: None,
             targets: Some(vec!["imgui".into()]),
+            visibility: None,
         }],
         ..default_component("exe")
     };
@@ -802,10 +814,11 @@ fn generate_git_dep_with_cmake_overrides() {
         })],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     scaffold_component(root_path, "App");
-    rewrite_component_cmake("App", &root, &comp, (3, 30, 1)).unwrap();
+    rewrite_component_cmake("App", &root, &comp, (3, 30, 1), None).unwrap();
 
     let cm = fs::read_to_string(root_path.join("components/App/CMakeLists.txt")).unwrap();
     assert!(
@@ -855,6 +868,7 @@ fn remove_keeps_detailed_dep_features_in_vcpkg_json() {
         ],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     fs::create_dir_all(root.join("components")).unwrap();

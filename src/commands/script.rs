@@ -1,5 +1,4 @@
 use anyhow::{anyhow, bail, Context, Result};
-use std::collections::HashMap;
 use std::env;
 use std::path::Path;
 use std::process::Command;
@@ -48,11 +47,6 @@ fn shell_escape(arg: &str) -> String {
     } else {
         arg.to_string()
     }
-}
-
-fn load_scripts(root_dir: &Path) -> Result<HashMap<String, String>> {
-    let root: TritonRoot = util::read_json(root_dir.join("triton.json"))?;
-    Ok(root.scripts)
 }
 
 fn looks_like_path(s: &str) -> bool {

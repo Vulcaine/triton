@@ -98,7 +98,8 @@ fn init_scaffold_mode_creates_app_component_manifest_and_tests() {
     assert!(main_cpp.contains("Hello from triton app!"));
 
     let app_cm = fs::read_to_string(app_dir.join("CMakeLists.txt")).unwrap();
-    assert!(app_cm.contains("# ## triton:deps begin"));
+    assert!(!app_cm.contains("@TRITON_DEPS@"), "generated CMake must fill its dep placeholder:
+{app_cm}");
 
     assert_exists(&comps.join("tests/src/test_main.cpp"));
     assert_exists(&comps.join("tests/CMakeLists.txt"));

@@ -4,7 +4,7 @@ mod resolution;
 mod rewrite;
 
 pub use languages::detect_graph_languages;
-pub use rewrite::{regenerate_root_cmake, rewrite_component_cmake};
+pub use rewrite::{regenerate_root_cmake, rewrite_component_cmake, rewrite_component_cmake_in};
 
 use anyhow::Result;
 use std::process::Command;

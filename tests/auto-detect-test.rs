@@ -226,6 +226,7 @@ fn validate_accepts_valid_config() {
         deps: vec![DepSpec::Simple("glm".into())],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     assert!(validate_triton_root(&root).is_ok());
@@ -240,6 +241,7 @@ fn validate_rejects_empty_app_name() {
         deps: vec![],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     let err = validate_triton_root(&root).unwrap_err();
@@ -267,6 +269,7 @@ fn validate_rejects_invalid_kind() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     let err = validate_triton_root(&root).unwrap_err();
@@ -294,6 +297,7 @@ fn validate_rejects_self_link() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     let err = validate_triton_root(&root).unwrap_err();
@@ -322,6 +326,7 @@ fn validate_rejects_unknown_link_target() {
         deps: vec![], // ghost_dep not in deps
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     let err = validate_triton_root(&root).unwrap_err();
@@ -360,6 +365,7 @@ fn validate_rejects_circular_deps() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     let err = validate_triton_root(&root).unwrap_err();
@@ -390,6 +396,7 @@ fn validate_allows_deps_in_links() {
         deps: vec![DepSpec::Simple("glm".into())],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     assert!(validate_triton_root(&root).is_ok());
@@ -407,6 +414,7 @@ fn make_root_with(deps: Vec<DepSpec>, components: BTreeMap<String, TritonCompone
         deps,
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     }
 }
 
@@ -573,6 +581,7 @@ fn link_rejects_self_link() {
         deps: vec![],
         components: Default::default(),
         scripts: HashMap::default(),
+        ..Default::default()
     };
     fs::create_dir_all(root_path.join("components")).unwrap();
     write_json_pretty_changed(root_path.join("triton.json"), &root).unwrap();
@@ -612,6 +621,7 @@ fn generate_rejects_invalid_kind() {
         deps: vec![],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
     fs::create_dir_all(root_path.join("components")).unwrap();
     write_json_pretty_changed(root_path.join("triton.json"), &root).unwrap();
@@ -647,6 +657,7 @@ fn dep_and_component_same_name_is_valid() {
         deps: vec![DepSpec::Simple("directxtex".into())],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     // Should be valid — the name matches a dep, so it's a dep link, not self-link
@@ -676,6 +687,7 @@ fn self_link_still_rejected_when_not_a_dep() {
         deps: vec![], // Core is NOT a dep
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     assert!(

@@ -281,6 +281,7 @@ fn add_to_existing_component_preserves_other_links() -> Result<()> {
                     link_options: Default::default(),
                     vendor_libs: Default::default(),
                     assets: vec![],
+                    ..Default::default()
                 },
             );
             write_json_pretty_changed(root.join("triton.json"), &t).unwrap();

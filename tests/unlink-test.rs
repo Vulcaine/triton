@@ -102,6 +102,7 @@ fn seed_project(root: &Path) {
         ],
         components,
         scripts: HashMap::default(),
+        ..Default::default()
     };
 
     fs::create_dir_all(root.join("components")).unwrap();
@@ -245,7 +246,8 @@ fn unlink_regenerates_cmake() {
     // CMakeLists.txt should exist and be regenerated
     let cm = fs::read_to_string(td.path().join("components/Game/CMakeLists.txt")).unwrap();
     assert!(
-        cm.contains("triton:deps begin"),
-        "CMakeLists.txt should still have managed region"
+        !cm.contains("\"sdl2\"") && !cm.contains("@TRITON_DEPS@"),
+        "Game CMake should no longer link sdl2:
+{cm}"
     );
 }
