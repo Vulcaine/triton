@@ -55,7 +55,8 @@ pub fn cmake_presets(
             "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
             "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../vcpkg/scripts/buildsystems/vcpkg.cmake",
             "VCPKG_TARGET_TRIPLET": triplet,
-            "VCPKG_MANIFEST_DIR": "${sourceDir}/.."
+            "VCPKG_MANIFEST_DIR": "${sourceDir}/..",
+            "VCPKG_INSTALLED_DIR": "${sourceDir}/../vcpkg_installed"
         }
     });
 
@@ -69,7 +70,8 @@ pub fn cmake_presets(
             "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
             "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../vcpkg/scripts/buildsystems/vcpkg.cmake",
             "VCPKG_TARGET_TRIPLET": triplet,
-            "VCPKG_MANIFEST_DIR": "${sourceDir}/.."
+            "VCPKG_MANIFEST_DIR": "${sourceDir}/..",
+            "VCPKG_INSTALLED_DIR": "${sourceDir}/../vcpkg_installed"
         }
     });
 

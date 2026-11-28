@@ -47,6 +47,25 @@ pub fn build_dir_for_triplet(project: &Path, cfg: &str, triplet: &str) -> PathBu
     project.join("build").join(arch_label_for_triplet(triplet)).join(cfg)
 }
 
+/// The one vcpkg install tree of a project: `triton install` fills it and every build config reads it.
+pub fn vcpkg_installed_dir(project: &Path) -> PathBuf {
+    project.join("vcpkg_installed")
+}
+
+fn build_tree_uses_vcpkg_installed_dir(build_dir: &Path, installed_dir: &Path) -> bool {
+    let Ok(cache) = fs::read_to_string(build_dir.join("CMakeCache.txt")) else {
+        return false;
+    };
+    let configured = cache
+        .lines()
+        .find_map(|line| line.strip_prefix("VCPKG_INSTALLED_DIR:PATH="))
+        .map(|value| PathBuf::from(value.trim()));
+    match (configured.map(|dir| dir.canonicalize()), installed_dir.canonicalize()) {
+        (Some(Ok(configured)), Ok(installed)) => configured == installed,
+        _ => false,
+    }
+}
+
 /// Detect if CMake has already configured this build dir for the right generator.
 pub fn is_configured_for_generator(build_dir: &Path, generator: &str) -> bool {
     let cache = build_dir.join("CMakeCache.txt");
@@ -212,6 +231,16 @@ fn msvc_cl_path(vsdevcmd: &Path, target_arch: &str) -> Option<PathBuf> {
     None
 }
 
+/// The toolset folder name (e.g. "14.44.35207") of the cl.exe that `msvc_cl_path` picks.
+/// VsDevCmd must load this same toolset: its own default may be older, and then the newer
+/// compiler would link against an older STL than vcpkg ports were built with.
+#[cfg(windows)]
+fn msvc_toolset_version(vsdevcmd: &Path, target_arch: &str) -> Option<String> {
+    let cl = msvc_cl_path(vsdevcmd, target_arch)?;
+    let toolset_dir = cl.ancestors().nth(4)?;
+    Some(toolset_dir.file_name()?.to_string_lossy().into_owned())
+}
+
 #[cfg(windows)]
 fn win_norm(p: &Path) -> String {
     let mut s = p.to_string_lossy().to_string();
@@ -237,12 +266,14 @@ fn write_batch_and_run(
     let bat_path = tmp_dir.join("run-msvc-env.cmd");
 
     let vs = win_norm(vsdevcmd);
+    let toolset = msvc_toolset_version(vsdevcmd, target_arch)
+        .ok_or_else(|| anyhow::anyhow!("could not locate VS 2022 cl.exe"))?;
     let mut bat = String::new();
     bat.push_str("@echo off\r\n");
     bat.push_str("setlocal\r\n");
     // Ensure Windows system dirs are in PATH (git-bash may strip them)
     bat.push_str("set PATH=%SystemRoot%\\System32;%SystemRoot%;%SystemRoot%\\System32\\Wbem;%SystemRoot%\\System32\\WindowsPowerShell\\v1.0;%PATH%\r\n");
-    bat.push_str(&format!("call \"{}\" -arch={}\r\n", vs, target_arch));
+    bat.push_str(&format!("call \"{}\" -arch={} -vcvars_ver={}\r\n", vs, target_arch, toolset));
     if let Some(p) = prepend_path {
         bat.push_str(&format!("set PATH={};%PATH%\r\n", p));
     }
@@ -369,8 +400,7 @@ fn validate_component_arch_graph(root: &TritonRoot, root_component: &str, effect
             }
         }
         stack.push(current.to_string());
-        for ent in &comp.link {
-            let (name, _) = ent.normalize();
+        for name in comp.component_deps() {
             if root.components.contains_key(&name) {
                 visit(root, &name, expected_arch, seen, stack)?;
             }
@@ -420,8 +450,7 @@ fn filtered_root_for_component(root: &TritonRoot, root_component: &str) -> Resul
             .components
             .get(current)
             .ok_or_else(|| anyhow::anyhow!("component '{}' was not found in triton.json/components", current))?;
-        for ent in &comp.link {
-            let (name, _) = ent.normalize();
+        for name in comp.component_deps() {
             if root.components.contains_key(&name) {
                 visit(root, &name, keep)?;
             }
@@ -492,7 +521,6 @@ impl<'a> BuildBatch<'a> {
         }
 
         let should_install = component.is_none() || !has_installed_vcpkg_state(self.project, &triplet);
-        let reuse_installed_vcpkg = !should_install;
         if should_install {
             handle_install(self.root, self.project, self.vcpkg_exe, &triplet)?;
         } else if let Some(name) = component {
@@ -534,7 +562,8 @@ impl<'a> BuildBatch<'a> {
         let malformed_cache = build_dir.join("CMakeCache.txt").exists() && !build_tree_has_valid_compiler_id(&build_dir);
         let configure_needed = !is_configured_for_generator(&build_dir, &effective_gen)
             || component.is_some_and(|target| !build_tree_has_target(&build_dir, target))
-            || malformed_cache;
+            || malformed_cache
+            || !build_tree_uses_vcpkg_installed_dir(&build_dir, &vcpkg_installed_dir(self.project));
         if configure_needed {
             if malformed_cache {
                 eprintln!("Detected incomplete CMake cache in {}. Reconfiguring from a clean cache.", build_dir.display());
@@ -549,7 +578,6 @@ impl<'a> BuildBatch<'a> {
                 Path::new(self.vcpkg_toolchain),
                 self.ninja_abs_dir,
                 self.using_ninja_on_windows,
-                reuse_installed_vcpkg,
                 target_arch,
                 graph_languages.uses_c,
                 graph_languages.uses_cxx,
@@ -652,7 +680,6 @@ fn run_cmake_configure(
     toolchain_path: &Path,
     ninja_abs_dir: Option<&Path>,
     using_ninja_on_windows: bool,
-    skip_manifest_install: bool,
     target_arch: &str,
     needs_c: bool,
     needs_cxx: bool,
@@ -670,9 +697,8 @@ fn run_cmake_configure(
             configure_line.push_str(&toolchain_arg);
 
             // Prefer MSVC `cl` when using the x64-windows triplet
-            if skip_manifest_install {
-                configure_line.push_str(" -DVCPKG_MANIFEST_INSTALL=OFF");
-            }
+            // triton installs the manifest itself before configuring
+            configure_line.push_str(" -DVCPKG_MANIFEST_INSTALL=OFF");
 
             // Add portable Ninja path and point CMake to it
             let process_path = build_process_path(project, ninja_abs_dir);
@@ -710,9 +736,8 @@ fn run_cmake_configure(
         let mut cmd = Command::new(cmake_exe);
         cmd.arg("--preset").arg(preset).current_dir(components_dir);
         cmd.arg(toolchain_arg);
-        if skip_manifest_install {
-            cmd.arg("-DVCPKG_MANIFEST_INSTALL=OFF");
-        }
+        // triton installs the manifest itself before configuring
+        cmd.arg("-DVCPKG_MANIFEST_INSTALL=OFF");
         if let Some(path) = build_process_path(project, ninja_abs_dir) {
             cmd.env("PATH", path);
         }
@@ -795,8 +820,7 @@ fn run_cmake_build(
 }
 
 fn has_installed_vcpkg_state(project: &Path, triplet: &str) -> bool {
-    let stamp = project
-        .join("vcpkg_installed")
+    let stamp = vcpkg_installed_dir(project)
         .join(triplet)
         .join(".triton-manifest-installed.stamp");
     if !stamp.is_file() {
@@ -871,6 +895,7 @@ pub fn handle_build_with_arch(path: &str, component: Option<&str>, arch: Option<
         let resolved_arch = resolve_build_arch(&root, component, arch)?;
         validate_component_arch_graph(&root, component_name, resolved_arch)?;
         let component_root = filtered_root_for_component(&root, component_name)?;
+        run_pre_build_scripts(&root, &project, cfg)?;
 
         let mut ninja_abs_dir: Option<PathBuf> = None;
         let presets_path = components_dir.join("CMakePresets.json");
@@ -925,9 +950,7 @@ pub fn handle_build_with_arch(path: &str, component: Option<&str>, arch: Option<
     #[cfg(not(windows))]
     let using_ninja_on_windows = false;
 
-    if component.is_none() {
-        run_pre_build_scripts(&root, &project, cfg)?;
-    }
+    run_pre_build_scripts(&root, &project, cfg)?;
 
     let batch = BuildBatch {
         root: &root,
@@ -970,3 +993,32 @@ pub fn handle_build_with_arch(path: &str, component: Option<&str>, arch: Option<
 
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{LinkEntry, TritonComponent};
+
+    #[test]
+    fn a_component_build_keeps_what_it_links_and_what_it_stages() {
+        let mut root = TritonRoot::default();
+        let lib = |link: &[&str]| TritonComponent {
+            kind: "lib".into(),
+            link: link.iter().map(|n| LinkEntry::Name(n.to_string())).collect(),
+            ..Default::default()
+        };
+        root.components.insert("engine".into(), TritonComponent {
+            kind: "exe".into(),
+            link: vec![LinkEntry::Name("ui".into())],
+            assets: vec!["@target/helper".into(), "data".into()],
+            ..Default::default()
+        });
+        root.components.insert("ui".into(), lib(&[]));
+        root.components.insert("helper".into(), lib(&["wrapper"]));
+        root.components.insert("wrapper".into(), lib(&[]));
+        root.components.insert("unrelated".into(), lib(&[]));
+
+        let kept: Vec<String> = filtered_root_for_component(&root, "engine").unwrap().components.into_keys().collect();
+        assert_eq!(kept, ["engine", "helper", "ui", "wrapper"]);
+    }
+}

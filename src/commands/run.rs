@@ -46,12 +46,12 @@ fn build_dir_for(project: &Path, cfg: &str, component: Option<&str>) -> Result<P
 
 fn runtime_search_dirs(project: &Path, cfg: &str, exe_dir: &Path, component: Option<&str>) -> Result<Vec<PathBuf>> {
     let triplet = component_triplet(project, component)?;
-    let build_dir = build_dir_for(project, cfg, component)?;
+    let installed = super::build::vcpkg_installed_dir(project).join(&triplet);
     let mut dirs = vec![exe_dir.to_path_buf()];
     if cfg.eq_ignore_ascii_case("debug") {
-        dirs.push(build_dir.join("vcpkg_installed").join(&triplet).join("debug").join("bin"));
+        dirs.push(installed.join("debug").join("bin"));
     }
-    dirs.push(build_dir.join("vcpkg_installed").join(&triplet).join("bin"));
+    dirs.push(installed.join("bin"));
     Ok(dirs)
 }
 

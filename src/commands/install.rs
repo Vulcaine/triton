@@ -62,8 +62,8 @@ pub fn handle_install(_root: &TritonRoot, project: &Path, _vcpkg_exe: &PathBuf, 
     // ensure vcpkg.json is up-to-date
     crate::commands::generate::handle_generate_for_triplet(triplet)?;
     // vcpkg manifest mode installs to <project>/vcpkg_installed/<triplet>/
-    let share_dir = project
-        .join("vcpkg_installed")
+    let installed_dir = crate::commands::build::vcpkg_installed_dir(project);
+    let share_dir = installed_dir
         .join(&triplet)
         .join("share");
 
@@ -78,8 +78,7 @@ pub fn handle_install(_root: &TritonRoot, project: &Path, _vcpkg_exe: &PathBuf, 
     #[cfg(not(windows))]
     let vcpkg_bin = project.join("vcpkg").join("vcpkg");
 
-    let install_stamp = project
-        .join("vcpkg_installed")
+    let install_stamp = installed_dir
         .join(triplet)
         .join(".triton-manifest-installed.stamp");
     let _ = fs::remove_file(&install_stamp);
@@ -88,6 +87,7 @@ pub fn handle_install(_root: &TritonRoot, project: &Path, _vcpkg_exe: &PathBuf, 
     install
         .arg("install")
         .arg(format!("--triplet={}", triplet))
+        .arg(format!("--x-install-root={}", installed_dir.display()))
         .current_dir(project);
     if let Some(path) = build_vcpkg_path(project) {
         install.env("PATH", path);

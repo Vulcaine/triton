@@ -48,7 +48,7 @@ if(WIN32 AND _is_exe)
     VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:${_comp_name}>")
   if(DEFINED VCPKG_TARGET_TRIPLET)
     set_property(TARGET ${_comp_name} PROPERTY
-      VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:${_comp_name}>;${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/debug/bin;${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/bin;%PATH%")
+      VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:${_comp_name}>;${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/bin;${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin;%PATH%")
   else()
     set_property(TARGET ${_comp_name} PROPERTY
       VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:${_comp_name}>;%PATH%")
