@@ -466,6 +466,19 @@ fn filtered_root_for_component(root: &TritonRoot, root_component: &str) -> Resul
     Ok(filtered)
 }
 
+/// The graph configured for a component build: every component of the architecture, as a full
+/// build configures it, plus the component's own closure. All builds of one build tree must
+/// configure the same graph — a narrower graph makes Ninja regenerate build.ninja without the
+/// other components and drop their entries from .ninja_deps, so their stale objects are later
+/// skipped. The component is still built alone through `--target`.
+fn component_build_root(root: &TritonRoot, component: &str, arch: &str) -> Result<TritonRoot> {
+    let mut graph = filtered_root_for_arch(root, arch)?;
+    for (name, comp) in filtered_root_for_component(root, component)?.components {
+        graph.components.entry(name).or_insert(comp);
+    }
+    Ok(graph)
+}
+
 fn validate_all_component_arch_graphs(root: &TritonRoot, arch_filter: Option<&str>) -> Result<()> {
     for (name, comp) in &root.components {
         let effective_arch = effective_component_arch(comp)?;
@@ -892,7 +905,7 @@ pub fn handle_build_with_arch(path: &str, component: Option<&str>, arch: Option<
     if let Some(component_name) = component {
         let resolved_arch = resolve_build_arch(&root, component, arch)?;
         validate_component_arch_graph(&root, component_name, resolved_arch)?;
-        let component_root = filtered_root_for_component(&root, component_name)?;
+        let component_root = component_build_root(&root, component_name, resolved_arch)?;
         run_pre_build_scripts(&root, &project, cfg)?;
 
         let mut ninja_abs_dir: Option<PathBuf> = None;
@@ -1018,5 +1031,24 @@ mod tests {
 
         let kept: Vec<String> = filtered_root_for_component(&root, "engine").unwrap().components.into_keys().collect();
         assert_eq!(kept, ["engine", "helper", "ui", "wrapper"]);
+    }
+
+    #[test]
+    fn a_component_build_configures_the_same_graph_as_a_full_build() {
+        let mut root = TritonRoot::default();
+        root.components.insert("engine".into(), TritonComponent {
+            kind: "exe".into(),
+            link: vec![LinkEntry::Name("ui".into())],
+            ..Default::default()
+        });
+        root.components.insert("ui".into(), TritonComponent { kind: "lib".into(), ..Default::default() });
+        root.components.insert("tests".into(), TritonComponent { kind: "exe".into(), ..Default::default() });
+        let arch = host_default_arch();
+
+        let engine: Vec<String> = component_build_root(&root, "engine", arch).unwrap().components.into_keys().collect();
+        let tests: Vec<String> = component_build_root(&root, "tests", arch).unwrap().components.into_keys().collect();
+        let full: Vec<String> = filtered_root_for_arch(&root, arch).unwrap().components.into_keys().collect();
+        assert_eq!(engine, full);
+        assert_eq!(tests, full);
     }
 }
